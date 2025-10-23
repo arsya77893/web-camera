@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Spotyi — Demo</title>
+  <style>
+    :root{--bg:#0f1720;--card:#111827;--accent:#1db954;--muted:#9ca3af}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;background:linear-gradient(180deg,#071023 0%,#0f1720 100%);color:#e6eef6}
+    .container{max-width:980px;margin:28px auto;padding:18px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));padding:18px;border-radius:12px;box-shadow:0 6px 20px rgba(2,6,23,.6)}
+    h1{margin:0 0 12px;font-size:20px}
+    form{display:grid;gap:10px}
+    input,button,select{padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit}
+    .nav{display:flex;gap:8px;margin-top:12px}
+    .nav button{flex:1}
+    #app{margin-top:14px}
+    .hidden{display:none}
+    .camera-wrap, .album-wrap{display:grid;gap:12px}
+    video{width:100%;height:auto;border-radius:8px;background:#000}
+    .tracks{display:grid;gap:10px}
+    .track{display:flex;gap:10px;align-items:center;padding:8px;border-radius:8px;background:rgba(255,255,255,0.02)}
+    .track img{width:64px;height:64px;border-radius:6px;object-fit:cover}
+    .track .meta{flex:1}
+    .small{font-size:13px;color:var(--muted)}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .token-row{display:flex;gap:8px}
+    audio{width:160px}
+    @media(max-width:560px){.token-row{flex-direction:column}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Spotyi — Demo (Frontend saja)</h1>
+      <div id="login-card">
+        <p class="small">Masuk untuk mencoba fitur. Ini demo: kredensial apa saja diterima.</p>
+        <form id="login-form">
+          <input id="username" placeholder="Username" required />
+          <input id="password" type="password" placeholder="Password" required />
+          <div style="display:flex;gap:8px">
+            <select id="role">
+              <option value="user">User</option>
+              <option value="admin">Admin</option>
+            </select>
+            <button type="submit">Masuk</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="app" class="hidden">
+        <div class="topbar">
+          <div>
+            <strong id="welcome"></strong>
+            <div class="small">Role: <span id="role-label"></span></div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button id="logout">Keluar</button>
+          </div>
+        </div>
+
+        <div class="nav">
+          <button id="btn-camera">Camera</button>
+          <button id="btn-album">Album (Spotify)</button>
+        </div>
+
+        <div id="view-camera" class="camera-wrap hidden card">
+          <h3>Camera</h3>
+          <video id="video" autoplay playsinline></video>
+          <div style="display:flex;gap:8px">
+            <button id="start-camera">Start Camera</button>
+            <button id="stop-camera">Stop Camera</button>
+            <button id="snap">Ambil Foto</button>
+          </div>
+          <canvas id="canvas" class="hidden"></canvas>
+          <div id="photos" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px"></div>
+        </div>
+
+        <div id="view-album" class="album-wrap hidden card">
+          <h3>Album Spotify — Pencarian Lagu</h3>
+          <p class="small">Catatan: untuk menggunakan API Spotify, Anda perlu memberikan access token (Bearer token). Cara cepat: buka <a href="https://developer.spotify.com/console/get-search-item/" target="_blank" rel="noopener" style="color:var(--accent)">Spotify Web API Console</a> lalu dapatkan token dan tempel di sini.</p>
+
+          <div class="token-row">
+            <input id="spotify-token" placeholder="Tempel Spotify Bearer token di sini (opsional untuk demo)" />
+            <button id="set-token">Set Token</button>
+            <button id="clear-token">Clear Token</button>
+          </div>
+
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <input id="search-q" placeholder="Cari lagu atau artis" />
+            <button id="search-btn">Cari</button>
+          </div>
+
+          <div id="results" class="tracks" style="margin-top:12px"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Simple demo login (frontend-only) ---
+    const loginForm = document.getElementById('login-form');
+    const loginCard = document.getElementById('login-card');
+    const app = document.getElementById('app');
+    const welcome = document.getElementById('welcome');
+    const roleLabel = document.getElementById('role-label');
+    const logoutBtn = document.getElementById('logout');
+
+    loginForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const username = document.getElementById('username').value.trim();
+      const role = document.getElementById('role').value;
+      // Demo: accept any credentials
+      loginCard.classList.add('hidden');
+      app.classList.remove('hidden');
+      welcome.textContent = `Halo, ${username || 'Pengguna'}`;
+      roleLabel.textContent = role;
+      localStorage.setItem('spotyi_demo_user', JSON.stringify({username, role}));
+    });
+
+    logoutBtn.addEventListener('click', ()=>{
+      localStorage.removeItem('spotyi_demo_user');
+      app.classList.add('hidden');
+      loginCard.classList.remove('hidden');
+    });
+
+    // Restore session if present
+    (function(){
+      const s = localStorage.getItem('spotyi_demo_user');
+      if(s){
+        const u = JSON.parse(s);
+        welcome.textContent = `Halo, ${u.username || 'Pengguna'}`;
+        roleLabel.textContent = u.role;
+        loginCard.classList.add('hidden');
+        app.classList.remove('hidden');
+      }
+    })();
+
+    // --- Navigation ---
+    const btnCamera = document.getElementById('btn-camera');
+    const btnAlbum = document.getElementById('btn-album');
+    const viewCamera = document.getElementById('view-camera');
+    const viewAlbum = document.getElementById('view-album');
+
+    btnCamera.addEventListener('click', ()=>{ viewCamera.classList.remove('hidden'); viewAlbum.classList.add('hidden'); });
+    btnAlbum.addEventListener('click', ()=>{ viewAlbum.classList.remove('hidden'); viewCamera.classList.add('hidden'); });
+
+    // --- Camera ---
+    let stream = null;
+    const video = document.getElementById('video');
+    const startBtn = document.getElementById('start-camera');
+    const stopBtn = document.getElementById('stop-camera');
+    const snapBtn = document.getElementById('snap');
+    const canvas = document.getElementById('canvas');
+    const photos = document.getElementById('photos');
+
+    async function startCamera(){
+      try{
+        stream = await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+        video.srcObject = stream;
+      }catch(err){
+        alert('Tidak dapat mengakses kamera: '+err.message);
+      }
+    }
+    function stopCamera(){
+      if(stream){
+        stream.getTracks().forEach(t=>t.stop());
+        stream = null; video.srcObject = null;
+      }
+    }
+    function snap(){
+      if(!stream){ alert('Camera belum aktif'); return; }
+      canvas.width = video.videoWidth; canvas.height = video.videoHeight; const ctx = canvas.getContext('2d'); ctx.drawImage(video,0,0); const data = canvas.toDataURL('image/png'); const img = document.createElement('img'); img.src = data; img.style.width='100%'; img.style.borderRadius='8px'; const wrap = document.createElement('div'); wrap.appendChild(img); photos.prepend(wrap);
+    }
+
+    startBtn.addEventListener('click', startCamera);
+    stopBtn.addEventListener('click', stopCamera);
+    snapBtn.addEventListener('click', snap);
+
+    // --- Spotify search (frontend demo) ---
+    // IMPORTANT: Spotify Web API requires Authorization: Bearer <token>
+    // For demo, user can paste a token obtained from Spotify Developer Console.
+    let spotifyToken = '';
+    const tokenInput = document.getElementById('spotify-token');
+    const setTokenBtn = document.getElementById('set-token');
+    const clearTokenBtn = document.getElementById('clear-token');
+    const searchBtn = document.getElementById('search-btn');
+    const searchInput = document.getElementById('search-q');
+    const results = document.getElementById('results');
+
+    setTokenBtn.addEventListener('click', ()=>{
+      spotifyToken = tokenInput.value.trim();
+      if(spotifyToken) alert('Token disimpan untuk sesi ini (tidak aman — hanya demo).');
+    });
+    clearTokenBtn.addEventListener('click', ()=>{ spotifyToken=''; tokenInput.value=''; alert('Token dihapus.'); });
+
+    searchBtn.addEventListener('click', async ()=>{
+      const q = searchInput.value.trim();
+      if(!q){ alert('Masukkan kata kunci pencarian'); return; }
+      results.innerHTML = '<div class="small">Mencari…</div>';
+
+      try{
+        // Prefer preview_url (gratis untuk pemutaran demo). Jika ga ada, tampilkan link ke Spotify.
+        const headers = spotifyToken ? {Authorization: 'Bearer '+spotifyToken} : {};
+        const url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=track,artist,album&limit=12`;
+        const resp = await fetch(url, {headers});
+        if(resp.status===401){ results.innerHTML = '<div class="small">Token tidak valid atau kadaluarsa. Dapatkan token dari Spotify Developer Console.</div>'; return; }
+        if(!resp.ok){ results.innerHTML = '<div class="small">Gagal mencari: '+resp.statusText+'</div>'; return; }
+        const data = await resp.json();
+        const tracks = data.tracks && data.tracks.items ? data.tracks.items : [];
+        if(tracks.length===0){ results.innerHTML = '<div class="small">Tidak ada hasil.</div>'; return; }
+
+        results.innerHTML = '';
+        tracks.forEach(t=>{
+          const el = document.createElement('div'); el.className='track';
+          const img = document.createElement('img'); img.src = (t.album && t.album.images && t.album.images[0])? t.album.images[0].url : '';
+          const meta = document.createElement('div'); meta.className='meta';
+          meta.innerHTML = `<div style="font-weight:600">${t.name}</div><div class="small">${t.artists.map(a=>a.name).join(', ')} — ${t.album.name}</div>`;
+          el.appendChild(img);
+          el.appendChild(meta);
+
+          const actions = document.createElement('div');
+          // preview
+          if(t.preview_url){
+            const audio = document.createElement('audio'); audio.controls = true; audio.src = t.preview_url; actions.appendChild(audio);
+          }else{
+            const btnOpen = document.createElement('button'); btnOpen.textContent='Buka di Spotify'; btnOpen.addEventListener('click', ()=> window.open(t.external_urls.spotify,'_blank'));
+            actions.appendChild(btnOpen);
+          }
+          el.appendChild(actions);
+          results.appendChild(el);
+        });
+
+      }catch(err){ results.innerHTML = '<div class="small">Kesalahan: '+err.message+'</div>'; }
+    });
+
+    // Bonus: tekan Enter di input pencarian
+    searchInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); searchBtn.click(); } });
+
+  </script>
+</body>
+</html>
